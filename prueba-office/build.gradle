@@ -1,0 +1,24 @@
+// App de prueba, aparte de WiniPDF: ¿sirve OpenDocument.core para crear, editar y guardar Word en el teléfono?
+plugins { id 'com.android.application' }
+def firma = new Properties(); def fFirma = rootProject.file('firma/firma.properties'); if (fFirma.exists()) fFirma.withInputStream { firma.load(it) }
+android {
+    namespace = 'app.winipdf.prueba'
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
+    buildToolsVersion = '37.0.0'
+    defaultConfig {
+        applicationId = 'app.winipdf.prueba'; minSdk = 26; targetSdk = 36; versionCode = 1; versionName = '0.1'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    signingConfigs { propia { if (fFirma.exists()) { storeFile = rootProject.file('firma/winipdf.jks'); storePassword = firma.clave; keyAlias = 'winipdf'; keyPassword = firma.clave } } }
+    buildTypes { release { minifyEnabled = false; signingConfig = fFirma.exists() ? signingConfigs.propia : signingConfigs.debug } }
+    // Solo lectura: con el NDK se quitan los símbolos de depuración, que pesan más de 100 MB.
+    ndkVersion = '28.2.13676358'
+    def ndk = new File(System.getProperty('user.home'), 'Tools/android-emugames/sdk/ndk/28.2.13676358'); if (ndk.exists()) ndkPath = ndk.path
+    packaging { jniLibs { useLegacyPackaging = true } }
+    lint { checkReleaseBuilds = false }
+}
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.8.0'
+    implementation 'app.opendocument:odr-core-android:7.17.0'
+}

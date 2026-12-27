@@ -6,7 +6,7 @@ Lector de PDF, EPUB y cómics (CBR y CBZ) para el S23. Sin anuncios, cuentas ni 
 
 - **0.1.0**: se cerraba al crear las portadas. Corregido en la 0.1.1.
 - **0.1.1**: Osvaldo confirmó en su S23 que abre y escanea bien todo el teléfono.
-- **0.2.0**: colecciones, burbuja doble, menús nuevos y memoria de la última vista. Osvaldo la probó en su S23 y respondió "todo bien" a la lista de colecciones, copiar, y reabrir en la misma vista y página. EPUB y cómics iban como opcionales: falta que confirme que los abrió.
+- **0.2.0**: colecciones, burbuja doble, menús nuevos y memoria de la última vista. Osvaldo la probó en su S23 y respondió "todo bien" a la lista de colecciones, copiar, y reabrir en la misma vista y página. También confirmó que EPUB y cómics abren bien.
 
 ### Qué trae la 0.2.0 (pedido por Osvaldo)
 - Burbuja doble Todos / Colecciones. La app reabre en la última vista, incluida la colección abierta.
@@ -59,6 +59,12 @@ La virtualización de la PC está apagada en la BIOS: el emulador necesitaría e
 
 **Respaldar `firma\`**: no está en git. Sin esa llave no se puede actualizar la app instalada sin perder el progreso.
 
-## Etapa 2 (sin empezar)
+## Etapa 2: prueba de Office en curso
 
-Word, Excel y PowerPoint; base prevista: OpenDocument.core. Primero, una prueba chica de abrir, editar y guardar un DOCX. Después, el + para crear DOCX, XLSX y PPTX preguntando dónde, con autoguardado en una carpeta privada de la app (no en la caché, que Android puede vaciar). Para sumar un formato: valor nuevo en `Formato.kt`, su pantalla y su portada en `Portadas.kt`.
+Word, Excel y PowerPoint con OpenDocument.core 7.17.0 (MPL-2.0, Maven Central). El módulo `prueba-office` arma una app aparte, "Prueba Office" (`app.winipdf.prueba`), que solo trabaja con copias.
+
+- **Peso**: el paquete es de 172 MB, pero en la app suma unos 5 MB (solo arm64 y sin símbolos de depuración, que quita el NDK de `Tools\android-emugames`).
+- **Según su documentación**: crea, edita y guarda DOCX, XLSX y PPTX, sin internet. La edición ocurre en un WebView y al guardar se aplica al archivo.
+- **Sin comprobar**: que corra en el S23, que el teclado escriba bien y que Word o WPS abran lo guardado.
+
+Si funciona: agregar los formatos en `Formato.kt`, su pantalla y su portada; el + para crear preguntando dónde; autoguardado en una carpeta privada de la app (no en la caché, que Android puede vaciar). Si falla: plan B, Collabora.
