@@ -2,11 +2,11 @@
 
 Lector de PDF, EPUB y cómics (CBR y CBZ) para el S23. Sin anuncios, cuentas ni permiso de internet.
 
-## Estado al 2026-12-26: versión 0.2.0, armada; falta probarla en el S23
+## Estado al 2026-12-26: versión 0.2.0, funciona en el S23
 
 - **0.1.0**: se cerraba al crear las portadas. Corregido en la 0.1.1.
-- **0.1.1**: Osvaldo confirmó en su S23 que abre y escanea bien todo el teléfono. No se ha confirmado que los lectores abran y recuerden la página.
-- **0.2.0**: colecciones, burbuja doble, menús nuevos y memoria de la última vista. Compila y está firmada; **no se ha probado en un aparato**.
+- **0.1.1**: Osvaldo confirmó en su S23 que abre y escanea bien todo el teléfono.
+- **0.2.0**: colecciones, burbuja doble, menús nuevos y memoria de la última vista. Osvaldo la probó en su S23 y respondió "todo bien" a la lista de colecciones, copiar, y reabrir en la misma vista y página. EPUB y cómics iban como opcionales: falta que confirme que los abrió.
 
 ### Qué trae la 0.2.0 (pedido por Osvaldo)
 - Burbuja doble Todos / Colecciones. La app reabre en la última vista, incluida la colección abierta.
@@ -22,7 +22,7 @@ Lector de PDF, EPUB y cómics (CBR y CBZ) para el S23. Sin anuncios, cuentas ni 
 - libarchive 3.8.4 (el `tar` de Windows, no la copia que va en la app) sacó idénticas las páginas de RAR4, RAR5 y RAR5 sólido.
 - El APK no pide internet. Pide acceso a todos los archivos, para encontrar documentos y ordenar colecciones; sin él se eligen carpetas o archivos.
 
-### Falta probar en el S23
+### Lista de pruebas en el S23 (lo no confirmado sigue pendiente)
 1. Actualizar sobre la 0.1.0, dar el permiso y ver que encuentre todo, con portadas y nombres. También negar el permiso y usar una carpeta.
 2. PDF: desplazar, zoom nítido, ir a página, girar, cerrar y reabrir en el mismo lugar.
 3. EPUB: que cargue sin permiso de internet, pasar página, letra, índice, reabrir.
