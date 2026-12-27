@@ -2,24 +2,33 @@
 
 Lector de PDF, EPUB y cómics (CBR y CBZ) para el S23. Sin anuncios, cuentas ni permiso de internet.
 
-## Estado al 2026-12-26: versión 0.1.1, armada; falta probarla en el S23
+## Estado al 2026-12-26: versión 0.2.0, armada; falta probarla en el S23
 
-- **0.1.0 falló en el S23 de Osvaldo**: abría, listaba los PDF y se cerraba al crear las portadas (prefijo de archivo temporal de una sola letra; Java exige tres). El mismo error habría dejado sin portada a EPUB y cómics.
-- **0.1.1** corrige eso y agrega la búsqueda en todo el teléfono, que pidió Osvaldo. Compila y está firmada; **no se ha probado en un aparato**.
-- La etapa 1 no está cerrada hasta pasar la lista de abajo en el S23.
+- **0.1.0**: se cerraba al crear las portadas. Corregido en la 0.1.1.
+- **0.1.1**: Osvaldo confirmó en su S23 que abre y escanea bien todo el teléfono. No se ha confirmado que los lectores abran y recuerden la página.
+- **0.2.0**: colecciones, burbuja doble, menús nuevos y memoria de la última vista. Compila y está firmada; **no se ha probado en un aparato**.
+
+### Qué trae la 0.2.0 (pedido por Osvaldo)
+- Burbuja doble Todos / Colecciones. La app reabre en la última vista, incluida la colección abierta.
+- Colección = carpeta real, creada donde el usuario elija o ya existente. Dentro: avance total, Leyendo, Sin empezar y Leídos.
+- Agregar documentos moviendo o copiando; aviso especial para los de WhatsApp. Quitar una colección no borra nada.
+- "Elegir archivo" abre un archivo o una carpeta, también de USB. "Actualizar" vuelve a buscar en todo el teléfono.
+- El + de la barra se quitó hasta que haya editor: volverá para crear documentos (etapa 2).
 
 ### Comprobado en la PC
 - El reconocimiento de formatos acierta con 100 PDF, 12 EPUB y 3 CBR reales de la Biblioteca y con 6 cómics de muestra.
+- Mover y copiar (`pruebas/PruebaTraslado.java`): no pisa archivos, y si algo falla el original sigue en su sitio. No se probó entre memoria y tarjeta SD.
 - El orden de páginas es natural (2 antes que 10).
 - libarchive 3.8.4 (el `tar` de Windows, no la copia que va en la app) sacó idénticas las páginas de RAR4, RAR5 y RAR5 sólido.
-- El APK no pide internet. Pide acceso a todos los archivos, solo para encontrar documentos; sin él se eligen carpetas o archivos.
+- El APK no pide internet. Pide acceso a todos los archivos, para encontrar documentos y ordenar colecciones; sin él se eligen carpetas o archivos.
 
 ### Falta probar en el S23
 1. Actualizar sobre la 0.1.0, dar el permiso y ver que encuentre todo, con portadas y nombres. También negar el permiso y usar una carpeta.
 2. PDF: desplazar, zoom nítido, ir a página, girar, cerrar y reabrir en el mismo lugar.
 3. EPUB: que cargue sin permiso de internet, pasar página, letra, índice, reabrir.
 4. CBZ, RAR4, RAR5 y RAR5 sólido (`pruebas/muestras`): deslizar, tocar lados, zoom, sentido de lectura, reabrir.
-5. "Abrir con" desde Mis Archivos y WhatsApp. Temas claro y oscuro. Icono en el lanzador.
+5. Colecciones: crear, agregar carpeta existente, mover, copiar, progreso conservado, reabrir en la misma vista. "Elegir archivo" con una USB.
+6. "Abrir con" desde Mis Archivos y WhatsApp. Temas claro y oscuro. Icono en el lanzador.
 
 La virtualización de la PC está apagada en la BIOS: el emulador necesitaría encenderla y bajar 1.2 GB.
 
@@ -33,6 +42,8 @@ La virtualización de la PC está apagada en la BIOS: el emulador necesitaría e
 | Formato | Por contenido, no por extensión | Los CBR de la Biblioteca son ZIP por dentro |
 | Progreso | Identidad por contenido (tamaño y primeros 64 KB) | Sobrevive a mover o renombrar el archivo |
 | Búsqueda | Recorre memoria y SD, sin carpetas ocultas ni `Android/data` y `Android/obb` | Google Play restringe este permiso: habría que justificarlo si algún día se publica ahí |
+| Colecciones | Carpetas de verdad, no etiquetas | El orden se conserva sin la app |
+| Copias | Un documento con varias copias comparte progreso | La identidad sale del contenido |
 | Interfaz | Vistas de Android, sin Compose | Menos peso y menos que descargar |
 
 ## Límites conocidos
@@ -50,4 +61,4 @@ La virtualización de la PC está apagada en la BIOS: el emulador necesitaría e
 
 ## Etapa 2 (sin empezar)
 
-Word, Excel y PowerPoint; base prevista: OpenDocument.core. Para sumar un formato: valor nuevo en `Formato.kt`, su pantalla y su portada en `Portadas.kt`.
+Word, Excel y PowerPoint; base prevista: OpenDocument.core. Primero, una prueba chica de abrir, editar y guardar un DOCX. Después, el + para crear DOCX, XLSX y PPTX preguntando dónde, con autoguardado en una carpeta privada de la app (no en la caché, que Android puede vaciar). Para sumar un formato: valor nuevo en `Formato.kt`, su pantalla y su portada en `Portadas.kt`.

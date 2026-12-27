@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -23,21 +24,36 @@ import java.security.MessageDigest
 data class Documento(
     val id: String, val uri: Uri, val nombre: String, val formato: Formato, val abierto: Long,
     val posicion: String?, val progreso: Float, val paginas: Int, val opciones: String,
-)
+) {
+    /** El final de un EPUB casi nunca marca 100 % exacto. */
+    val leido get() = posicion != null && progreso >= if (formato == Formato.EPUB) .98f else .999f
+}
+
+data class Coleccion(val id: Long, val nombre: String, val dir: File, val docs: List<Documento>) {
+    val progreso get() = if (docs.isEmpty()) 0f else docs.sumOf { if (it.leido) 1.0 else it.progreso.toDouble() }.toFloat() / docs.size
+}
 
 /**
  * Los documentos conocidos y por dónde va cada uno. La identidad sale del contenido (tamaño + primeros
  * 64 KB), así el progreso sobrevive a mover o renombrar el archivo y a abrirlo desde otra app.
  */
-class Biblioteca private constructor(private val ctx: Context) : SQLiteOpenHelper(ctx, "biblioteca.db", null, 1) {
+class Biblioteca private constructor(private val ctx: Context) : SQLiteOpenHelper(ctx, "biblioteca.db", null, 2) {
 
-    override fun onCreate(db: SQLiteDatabase) = db.execSQL(
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL(
         """CREATE TABLE doc(id TEXT PRIMARY KEY, uri TEXT NOT NULL, nombre TEXT NOT NULL, formato TEXT NOT NULL,
            tam INTEGER, fecha INTEGER, origen TEXT NOT NULL, abierto INTEGER NOT NULL DEFAULT 0, posicion TEXT,
            progreso REAL NOT NULL DEFAULT 0, paginas INTEGER NOT NULL DEFAULT 0, opciones TEXT NOT NULL DEFAULT '')"""
-    )
+        )
+        onUpgrade(db, 1, 2)
+    }
 
-    override fun onUpgrade(db: SQLiteDatabase, vieja: Int, nueva: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, vieja: Int, nueva: Int) {
+        if (vieja < 2) {
+            db.execSQL("CREATE TABLE archivo(ruta TEXT PRIMARY KEY, id TEXT NOT NULL, tam INTEGER NOT NULL, fecha INTEGER NOT NULL)")
+            db.execSQL("CREATE TABLE coleccion(id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL, ruta TEXT NOT NULL UNIQUE)")
+        }
+    }
 
     private fun leer(c: Cursor): Documento? {
         fun s(n: String) = c.getString(c.getColumnIndexOrThrow(n))
@@ -116,6 +132,7 @@ class Biblioteca private constructor(private val ctx: Context) : SQLiteOpenHelpe
             // un permiso prestado no reemplaza a uno que dura, ni un archivo suelto a su carpeta
             origen == TEMPORAL && previo != TEMPORAL && previo != PERDIDO -> {}
             origen == SUELTO && (previo.startsWith("content:") || previo == TELEFONO) -> {}
+            origen.startsWith("content:") && previo == TELEFONO -> {}
             // copias del mismo archivo: se queda la primera mientras exista
             origen == TELEFONO && previo == TELEFONO && File(buscar(id)?.uri?.path ?: "").exists() -> {}
             else -> db.update("doc", cv, "id=?", arrayOf(id))
@@ -135,7 +152,7 @@ class Biblioteca private constructor(private val ctx: Context) : SQLiteOpenHelpe
 
     /** Memoria interna y tarjetas SD, sin carpetas ocultas ni las privadas de otras apps. */
     private fun escanearTelefono(avance: () -> Unit) {
-        val conocidos = conocidos(TELEFONO); val vistos = HashSet<String>(); var nuevos = 0
+        val conocidos = archivos().associateBy { it.ruta }; val vistos = HashSet<String>(); var nuevos = 0
         val raices = if (Build.VERSION.SDK_INT >= 30) ctx.getSystemService(StorageManager::class.java).storageVolumes.mapNotNull { it.directory }
             else @Suppress("DEPRECATION") listOf(Environment.getExternalStorageDirectory())
         val privadas = raices.flatMap { listOf(File(it, "Android/data"), File(it, "Android/obb")) }.toSet()
@@ -144,16 +161,80 @@ class Biblioteca private constructor(private val ctx: Context) : SQLiteOpenHelpe
             if (f.name.startsWith(".")) continue
             if (!Formato.quiza(f.name)) { if (f.isDirectory && f !in privadas) pendientes += f; continue }
             if (!f.isFile) continue
-            val uri = Uri.fromFile(f); val tam = f.length(); val fecha = f.lastModified(); val ya = conocidos[uri.toString()]
-            if (ya != null && ya.second == tam && ya.third == fecha) { vistos += ya.first; continue }
-            runCatching { anotar(uri, f.name, tam, fecha, TELEFONO) }.getOrNull()?.let {
-                vistos += it
-                if (ya != null && ya.first != it) cambiar(ya.first, "origen" to PERDIDO) // el archivo cambió por dentro: entra el nuevo, sale el viejo
-            }
+            vistos += f.path
+            val ya = conocidos[f.path]
+            if (ya != null && ya.tam == f.length() && ya.fecha == f.lastModified()) continue
+            runCatching { anotarArchivo(f) }
             if (++nuevos % 20 == 0) avance()
         }
         // Se confirma archivo por archivo: un fallo de lectura no los saca. Los de una SD vuelven, con su avance, al montarla.
-        for ((uri, v) in conocidos) if (v.first !in vistos && !File(Uri.parse(uri).path!!).exists()) cambiar(v.first, "origen" to PERDIDO)
+        for (r in conocidos.keys) if (r !in vistos && !File(r).exists()) writableDatabase.delete("archivo", "ruta=?", arrayOf(r))
+        cuadrar()
+    }
+
+    // ---- archivos del teléfono: un documento puede tener varias copias ----
+    private class Archivo(val ruta: String, val id: String, val tam: Long, val fecha: Long)
+
+    private fun archivos(): List<Archivo> = readableDatabase.rawQuery("SELECT ruta,id,tam,fecha FROM archivo ORDER BY ruta", null).use {
+        buildList { while (it.moveToNext()) add(Archivo(it.getString(0), it.getString(1), it.getLong(2), it.getLong(3))) }
+    }
+
+    fun anotarArchivo(f: File): String? {
+        val tam = f.length(); val fecha = f.lastModified()
+        val id = anotar(Uri.fromFile(f), f.name, tam, fecha, TELEFONO)
+        if (id == null) writableDatabase.delete("archivo", "ruta=?", arrayOf(f.path))
+        else writableDatabase.replace("archivo", null, ContentValues().apply { put("ruta", f.path); put("id", id); put("tam", tam); put("fecha", fecha) })
+        return id
+    }
+
+    fun olvidarArchivo(f: File) { writableDatabase.delete("archivo", "ruta=?", arrayOf(f.path)) }
+
+    /** Cada documento del teléfono apunta a una copia que existe; si no queda ninguna, sale de la lista. */
+    private fun cuadrar() {
+        val copias = archivos().groupBy { it.id }
+        for (d in consultar("origen='$TELEFONO'")) {
+            val c = copias[d.id].orEmpty()
+            if (c.none { it.ruta == d.uri.path }) cambiar(d.id, *(if (c.isEmpty()) arrayOf<Pair<String, Any?>>("origen" to PERDIDO) else arrayOf<Pair<String, Any?>>("uri" to Uri.fromFile(File(c[0].ruta)))))
+        }
+    }
+
+    // ---- colecciones: carpetas de verdad ----
+    fun colecciones(): List<Coleccion> {
+        val docs = todos().associateBy { it.id }; val a = archivos()
+        return readableDatabase.rawQuery("SELECT id,nombre,ruta FROM coleccion", null).use { c -> buildList {
+            while (c.moveToNext()) {
+                val ruta = c.getString(2)
+                val dentro = a.filter { it.ruta.startsWith("$ruta/") }.distinctBy { it.id }.mapNotNull { x -> docs[x.id]?.copy(uri = Uri.fromFile(File(x.ruta))) }
+                add(Coleccion(c.getLong(0), c.getString(1), File(ruta), dentro.sortedWith(compareBy(ordenNatural) { it.nombre })))
+            }
+        } }.sortedWith(compareBy(ordenNatural) { it.nombre })
+    }
+
+    /** null: esa carpeta ya es una colección. */
+    fun crearColeccion(nombre: String, dir: File): Long? {
+        val cv = ContentValues().apply { put("nombre", nombre); put("ruta", dir.path) }
+        return writableDatabase.insertWithOnConflict("coleccion", null, cv, SQLiteDatabase.CONFLICT_IGNORE).takeIf { it >= 0 }
+    }
+
+    /** Solo olvida la colección: la carpeta y sus archivos se quedan. */
+    fun quitarColeccion(id: Long) { writableDatabase.delete("coleccion", "id=?", arrayOf(id.toString())) }
+
+    fun conIds(ids: Set<String>) = todos().filter { it.id in ids }
+
+    fun nombreDeArchivo(d: Documento): String = (if (d.uri.scheme == "file") d.uri.lastPathSegment else runCatching {
+        ctx.contentResolver.query(d.uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+    }.getOrNull())?.let(Traslado::limpiarNombre)?.ifEmpty { null } ?: (Traslado.limpiarNombre(d.nombre) + when (d.formato) { Formato.PDF -> ".pdf"; Formato.EPUB -> ".epub"; Formato.COMIC -> ".cbz" })
+
+    /** Lleva un documento a la carpeta de una colección. Lo que vino de otra app o de una USB solo se copia. */
+    fun llevar(d: Documento, dir: File, mover: Boolean) {
+        val f = d.uri.path?.takeIf { d.uri.scheme == "file" }?.let(::File)
+        val nuevo = when {
+            f != null && mover -> Traslado.mover(f, dir).also { olvidarArchivo(f) }
+            f != null -> Traslado.copiar({ f.inputStream() }, dir, f.name, f.length(), f.lastModified())
+            else -> Traslado.copiar({ ctx.contentResolver.openInputStream(d.uri) ?: throw java.io.IOException() }, dir, nombreDeArchivo(d), -1, 0)
+        }
+        anotarArchivo(nuevo)
+        MediaScannerConnection.scanFile(ctx, listOfNotNull(nuevo.path, f?.path?.takeIf { mover }).toTypedArray(), null, null) // que otras apps se enteren
     }
 
     fun carpetas(): List<Uri> = ctx.contentResolver.persistedUriPermissions.map { it.uri }.filter { DocumentsContract.isTreeUri(it) }
@@ -168,33 +249,38 @@ class Biblioteca private constructor(private val ctx: Context) : SQLiteOpenHelpe
         val todo = veTodo()
         if (todo) escanearTelefono(avance)
         else writableDatabase.execSQL("UPDATE doc SET origen='$PERDIDO' WHERE origen='$TELEFONO'") // sin permiso ya no se pueden abrir
-        for (arbol in carpetas()) {
-            if (todo && arbol.authority == "com.android.externalstorage.documents") continue // ya se recorrió arriba
-            val conocidos = conocidos(arbol.toString())
-            val vistos = HashSet<String>(); var completo = true; var nuevos = 0
-            val pendientes = ArrayDeque(listOf(DocumentsContract.getTreeDocumentId(arbol)))
-            while (pendientes.isNotEmpty()) {
-                val hijos = DocumentsContract.buildChildDocumentsUriUsingTree(arbol, pendientes.removeFirst())
-                val c = runCatching {
-                    ctx.contentResolver.query(hijos, arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED), null, null, null)
-                }.getOrNull()
-                if (c == null) { completo = false; continue }
-                c.use {
-                    while (c.moveToNext()) {
-                        val docId = c.getString(0); val nombre = c.getString(1) ?: continue
-                        if (c.getString(2) == Document.MIME_TYPE_DIR) { if (!nombre.startsWith(".")) pendientes += docId; continue }
-                        if (!Formato.quiza(nombre)) continue
-                        val uri = DocumentsContract.buildDocumentUriUsingTree(arbol, docId); val tam = c.getLong(3); val fecha = c.getLong(4)
-                        val ya = conocidos[uri.toString()]
-                        if (ya != null && ya.second == tam && ya.third == fecha) { vistos += ya.first; continue }
-                        runCatching { anotar(uri, nombre, tam, fecha, arbol.toString()) }.onSuccess { id -> id?.let(vistos::add) }.onFailure { completo = false }
-                        if (++nuevos % 20 == 0) avance()
-                    }
+        for (arbol in carpetas()) if (!(todo && delTelefono(arbol))) escanearArbol(arbol, avance) // con permiso ya se recorrió arriba
+        avance()
+    }
+
+    fun delTelefono(arbol: Uri) = arbol.authority == "com.android.externalstorage.documents" && DocumentsContract.getTreeDocumentId(arbol).startsWith("primary:")
+
+    /** Devuelve los documentos que hay dentro. */
+    fun escanearArbol(arbol: Uri, avance: () -> Unit): Set<String> {
+        val conocidos = conocidos(arbol.toString())
+        val vistos = HashSet<String>(); var completo = true; var nuevos = 0
+        val pendientes = ArrayDeque(listOf(DocumentsContract.getTreeDocumentId(arbol)))
+        while (pendientes.isNotEmpty()) {
+            val hijos = DocumentsContract.buildChildDocumentsUriUsingTree(arbol, pendientes.removeFirst())
+            val c = runCatching {
+                ctx.contentResolver.query(hijos, arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED), null, null, null)
+            }.getOrNull()
+            if (c == null) { completo = false; continue }
+            c.use {
+                while (c.moveToNext()) {
+                    val docId = c.getString(0); val nombre = c.getString(1) ?: continue
+                    if (c.getString(2) == Document.MIME_TYPE_DIR) { if (!nombre.startsWith(".")) pendientes += docId; continue }
+                    if (!Formato.quiza(nombre)) continue
+                    val uri = DocumentsContract.buildDocumentUriUsingTree(arbol, docId); val tam = c.getLong(3); val fecha = c.getLong(4)
+                    val ya = conocidos[uri.toString()]
+                    if (ya != null && ya.second == tam && ya.third == fecha) { vistos += ya.first; continue }
+                    runCatching { anotar(uri, nombre, tam, fecha, arbol.toString()) }.onSuccess { id -> id?.let(vistos::add) }.onFailure { completo = false }
+                    if (++nuevos % 20 == 0) avance()
                 }
             }
-            if (completo) for ((id) in conocidos.values) if (id !in vistos) cambiar(id, "origen" to PERDIDO)
         }
-        avance()
+        if (completo) for ((id) in conocidos.values) if (id !in vistos) cambiar(id, "origen" to PERDIDO)
+        return vistos
     }
 
     companion object {
