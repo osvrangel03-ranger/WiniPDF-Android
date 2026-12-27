@@ -1,5 +1,5 @@
 plugins { id 'com.android.application' }
-def numero = 1, nombre = "0.1.0"
+def numero = 2, nombre = "0.1.1"
 def firma = new Properties(); def fFirma = rootProject.file('firma/firma.properties'); if (fFirma.exists()) fFirma.withInputStream { firma.load(it) }
 android {
     namespace = 'app.winipdf'

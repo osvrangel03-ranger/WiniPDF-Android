@@ -1,8 +1,11 @@
 package app.winipdf
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -48,6 +51,25 @@ class MainActivity : AppCompatActivity() {
         if (u != null) { runCatching { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) }; escanear(true) }
     }
 
+    private val pedirLectura = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private var veiaTodo = false
+
+    private fun pedirTodo() {
+        if (Build.VERSION.SDK_INT < 30) return pedirLectura.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
+        // Android solo deja darlo desde su propia pantalla de ajustes.
+        runCatching { startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))) }
+            .onFailure { runCatching { startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) } }
+    }
+
+    /** Se ofrece una sola vez; después queda en el menú. */
+    private fun ofrecerTodo() {
+        val a = App.ajustes(this); if (veiaTodo || a.getBoolean("ofrecido", false)) return
+        a.edit().putBoolean("ofrecido", true).apply()
+        AlertDialog.Builder(this).setTitle("¿Busco en todo el teléfono?")
+            .setMessage("WiniPDF puede encontrar solo tus PDF, EPUB y cómics. Android te pedirá activar el acceso a todos los archivos. WiniPDF solo los lee, y no tiene permiso de internet.")
+            .setPositiveButton("Permitir") { _, _ -> pedirTodo() }.setNegativeButton("Ahora no", null).show()
+    }
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -63,11 +85,10 @@ class MainActivity : AppCompatActivity() {
         barra.addView(icono(R.drawable.ic_buscar, "Buscar") { buscar(buscador.visibility != View.VISIBLE) })
         barra.addView(icono(R.drawable.ic_abrir, "Abrir archivo") { elegirArchivo() })
         barra.addView(icono(R.drawable.ic_mas, "Más") { v -> PopupMenu(this, v).apply {
+            if (!base.veTodo()) menu.add("Buscar en todo el teléfono").setOnMenuItemClickListener { pedirTodo(); true }
             menu.add("Agregar carpeta").setOnMenuItemClickListener { pedirCarpeta.launch(null); true }
-            if (base.carpetas().isNotEmpty()) {
-                menu.add("Buscar archivos nuevos").setOnMenuItemClickListener { escanear(true); true }
-                menu.add("Quitar carpeta").setOnMenuItemClickListener { quitarCarpeta(); true }
-            }
+            if (base.veTodo() || base.carpetas().isNotEmpty()) menu.add("Buscar archivos nuevos").setOnMenuItemClickListener { escanear(true); true }
+            if (base.carpetas().isNotEmpty()) menu.add("Quitar carpeta").setOnMenuItemClickListener { quitarCarpeta(); true }
             menu.add("Tema").setOnMenuItemClickListener { App.elegirTema(this@MainActivity); true }
             menu.add("Acerca de").setOnMenuItemClickListener { acercaDe(); true }
         }.show() })
@@ -82,8 +103,9 @@ class MainActivity : AppCompatActivity() {
             visibility = View.GONE
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(32), 0, dp(32), dp(48))
             addView(texto("Aquí van tus documentos", 20f, negrita = true).apply { gravity = Gravity.CENTER })
-            addView(texto("PDF, EPUB y cómics CBR o CBZ. Elige una carpeta y WiniPDF buscará dentro.", 15f, R.color.texto2).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(20)) })
-            addView(boton("Elegir carpeta", true) { pedirCarpeta.launch(null) }, dp(220), dp(48))
+            addView(texto("PDF, EPUB y cómics CBR o CBZ. WiniPDF puede buscarlos en todo el teléfono o solo en la carpeta que elijas.", 15f, R.color.texto2).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(20)) })
+            addView(boton("Buscar en el teléfono", true) { if (base.veTodo()) escanear(true) else pedirTodo() }, dp(220), dp(48))
+            addView(boton("Elegir carpeta", false) { pedirCarpeta.launch(null) }, LinearLayout.LayoutParams(dp(220), dp(48)).apply { topMargin = dp(10) })
             addView(boton("Abrir un archivo", false) { elegirArchivo() }, LinearLayout.LayoutParams(dp(220), dp(48)).apply { topMargin = dp(10) })
         }
         caja.addView(vacio, MATCH_PARENT, MATCH_PARENT)
@@ -97,7 +119,8 @@ class MainActivity : AppCompatActivity() {
         lista.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) lista.post { columnas(r - l) } }
         columnas(resources.displayMetrics.widthPixels)
         onBackPressedDispatcher.addCallback(this, atras)
-        if (b == null) escanear(false)
+        veiaTodo = base.veTodo()
+        if (b == null) { escanear(false); ofrecerTodo() }
     }
 
     private val atras = object : OnBackPressedCallback(false) { override fun handleOnBackPressed() = buscar(false) }
@@ -107,7 +130,10 @@ class MainActivity : AppCompatActivity() {
         lista.layoutManager = GridLayoutManager(this, n).apply { spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() { override fun getSpanSize(p: Int) = if (filas.getOrNull(p) is Documento) 1 else n } }
     }
 
-    override fun onStart() { super.onStart(); cargar() }
+    override fun onStart() {
+        super.onStart(); cargar()
+        val ve = base.veTodo(); if (ve && !veiaTodo) { aviso("Buscando documentos en el teléfono…"); escanear(true) }; veiaTodo = ve
+    }
     override fun onDestroy() { super.onDestroy(); hilo.shutdown(); rastreo.shutdown() }
 
     private fun cargar() = hilo.execute {

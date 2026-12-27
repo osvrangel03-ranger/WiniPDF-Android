@@ -27,14 +27,14 @@ object Portadas {
         val ctx = v.context.applicationContext
         hilos.execute {
             if (v.tag != d.id) return@execute // la celda ya muestra otro
-            val dir = File(ctx.cacheDir, "portadas").apply { mkdirs() }
+            val dir = File(ctx.cacheDir, "portadas2").apply { mkdirs() }
             val f = File(dir, d.id); val nada = File(dir, d.id + ".no")
             if (nada.exists()) return@execute
-            val b = if (f.exists()) BitmapFactory.decodeFile(f.path) else runCatching { hacer(ctx, d, alTitulo) }.getOrNull()?.let(::reducir)?.also { b ->
-                val t = File.createTempFile("p", null, dir)
+            val b = if (f.exists()) BitmapFactory.decodeFile(f.path) else runCatching { hacer(ctx, d, alTitulo)?.let(::reducir)?.also { b ->
+                val t = File.createTempFile("portada", null, dir)
                 @Suppress("DEPRECATION") t.outputStream().use { b.compress(Bitmap.CompressFormat.WEBP, 82, it) }
                 t.renameTo(f)
-            }
+            } }.getOrNull() // una portada que falla nunca debe cerrar la app
             if (b == null) { nada.createNewFile(); return@execute }
             memoria.put(d.id, b)
             principal.post { if (v.tag == d.id) v.setImageBitmap(b) }
@@ -53,14 +53,14 @@ object Portadas {
         }
         Formato.COMIC -> {
             val n = ArrayList<String>(); Archivador.recorrer(ctx, d.uri) { x, _ -> n.add(x) }
-            val primera = n.minWithOrNull(ordenNatural); val t = File.createTempFile("c", null, ctx.cacheDir)
+            val primera = n.minWithOrNull(ordenNatural); val t = File.createTempFile("comic", null, ctx.cacheDir)
             try {
                 Archivador.recorrer(ctx, d.uri) { x, guardar -> if (x == primera) { guardar(t); false } else true }
                 decodificar(t, ANCHO, ANCHO * 3)
             } finally { t.delete() }
         }
         Formato.EPUB -> {
-            val t = File.createTempFile("e", ".epub", ctx.cacheDir)
+            val t = File.createTempFile("libro", ".epub", ctx.cacheDir)
             try {
                 Epub.copiar(ctx, d.uri, t)
                 runBlocking {

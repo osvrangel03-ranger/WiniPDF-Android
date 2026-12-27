@@ -1,13 +1,18 @@
 package app.winipdf
 
+import android.Manifest
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.os.ParcelFileDescriptor
+import android.os.storage.StorageManager
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.OpenableColumns
@@ -110,10 +115,45 @@ class Biblioteca private constructor(private val ctx: Context) : SQLiteOpenHelpe
             }
             // un permiso prestado no reemplaza a uno que dura, ni un archivo suelto a su carpeta
             origen == TEMPORAL && previo != TEMPORAL && previo != PERDIDO -> {}
-            origen == SUELTO && previo.startsWith("content:") -> {}
+            origen == SUELTO && (previo.startsWith("content:") || previo == TELEFONO) -> {}
+            // copias del mismo archivo: se queda la primera mientras exista
+            origen == TELEFONO && previo == TELEFONO && File(buscar(id)?.uri?.path ?: "").exists() -> {}
             else -> db.update("doc", cv, "id=?", arrayOf(id))
         }
         return id
+    }
+
+    /** Permiso para leer todo el almacenamiento, que solo da el usuario. */
+    fun veTodo() = if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
+        else ctx.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+
+    private fun conocidos(origen: String) = HashMap<String, Triple<String, Long, Long>>().also { m ->
+        readableDatabase.rawQuery("SELECT uri,id,tam,fecha FROM doc WHERE origen=?", arrayOf(origen)).use {
+            while (it.moveToNext()) m[it.getString(0)] = Triple(it.getString(1), it.getLong(2), it.getLong(3))
+        }
+    }
+
+    /** Memoria interna y tarjetas SD, sin carpetas ocultas ni las privadas de otras apps. */
+    private fun escanearTelefono(avance: () -> Unit) {
+        val conocidos = conocidos(TELEFONO); val vistos = HashSet<String>(); var nuevos = 0
+        val raices = if (Build.VERSION.SDK_INT >= 30) ctx.getSystemService(StorageManager::class.java).storageVolumes.mapNotNull { it.directory }
+            else @Suppress("DEPRECATION") listOf(Environment.getExternalStorageDirectory())
+        val privadas = raices.flatMap { listOf(File(it, "Android/data"), File(it, "Android/obb")) }.toSet()
+        val pendientes = ArrayDeque(raices)
+        while (pendientes.isNotEmpty()) for (f in pendientes.removeFirst().listFiles().orEmpty()) {
+            if (f.name.startsWith(".")) continue
+            if (!Formato.quiza(f.name)) { if (f.isDirectory && f !in privadas) pendientes += f; continue }
+            if (!f.isFile) continue
+            val uri = Uri.fromFile(f); val tam = f.length(); val fecha = f.lastModified(); val ya = conocidos[uri.toString()]
+            if (ya != null && ya.second == tam && ya.third == fecha) { vistos += ya.first; continue }
+            runCatching { anotar(uri, f.name, tam, fecha, TELEFONO) }.getOrNull()?.let {
+                vistos += it
+                if (ya != null && ya.first != it) cambiar(ya.first, "origen" to PERDIDO) // el archivo cambió por dentro: entra el nuevo, sale el viejo
+            }
+            if (++nuevos % 20 == 0) avance()
+        }
+        // Se confirma archivo por archivo: un fallo de lectura no los saca. Los de una SD vuelven, con su avance, al montarla.
+        for ((uri, v) in conocidos) if (v.first !in vistos && !File(Uri.parse(uri).path!!).exists()) cambiar(v.first, "origen" to PERDIDO)
     }
 
     fun carpetas(): List<Uri> = ctx.contentResolver.persistedUriPermissions.map { it.uri }.filter { DocumentsContract.isTreeUri(it) }
@@ -125,11 +165,12 @@ class Biblioteca private constructor(private val ctx: Context) : SQLiteOpenHelpe
 
     /** Recorre las carpetas elegidas. Lo que no cambió no se vuelve a leer. Llamar fuera del hilo principal. */
     fun escanear(avance: () -> Unit) {
+        val todo = veTodo()
+        if (todo) escanearTelefono(avance)
+        else writableDatabase.execSQL("UPDATE doc SET origen='$PERDIDO' WHERE origen='$TELEFONO'") // sin permiso ya no se pueden abrir
         for (arbol in carpetas()) {
-            val conocidos = HashMap<String, Triple<String, Long, Long>>()
-            readableDatabase.rawQuery("SELECT uri,id,tam,fecha FROM doc WHERE origen=?", arrayOf(arbol.toString())).use {
-                while (it.moveToNext()) conocidos[it.getString(0)] = Triple(it.getString(1), it.getLong(2), it.getLong(3))
-            }
+            if (todo && arbol.authority == "com.android.externalstorage.documents") continue // ya se recorrió arriba
+            val conocidos = conocidos(arbol.toString())
             val vistos = HashSet<String>(); var completo = true; var nuevos = 0
             val pendientes = ArrayDeque(listOf(DocumentsContract.getTreeDocumentId(arbol)))
             while (pendientes.isNotEmpty()) {
@@ -160,6 +201,7 @@ class Biblioteca private constructor(private val ctx: Context) : SQLiteOpenHelpe
         private const val SUELTO = "suelto"
         private const val TEMPORAL = "temporal"
         private const val PERDIDO = "perdido"
+        private const val TELEFONO = "telefono"
         @Volatile private var una: Biblioteca? = null
         fun de(c: Context) = una ?: synchronized(this) { una ?: Biblioteca(c.applicationContext).also { una = it } }
 
