@@ -1,0 +1,12 @@
+<resources>
+    <!-- WiniAmber -->
+    <color name="fondo">#f8f6f2</color>
+    <color name="panel">#efe8dc</color>
+    <color name="texto">#2b2620</color>
+    <color name="texto2">#6f6659</color>
+    <color name="borde">#e2d9c9</color>
+    <color name="ambar">#b0680a</color>
+    <color name="boton">#ffb020</color>
+    <color name="sobre_boton">#2b2620</color>
+    <bool name="claro">true</bool>
+</resources>

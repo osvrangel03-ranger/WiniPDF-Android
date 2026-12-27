@@ -1,0 +1,10 @@
+<resources>
+    <!-- WiniCarbon -->
+    <color name="fondo">#1c1c1e</color>
+    <color name="panel">#262629</color>
+    <color name="texto">#f4f4f5</color>
+    <color name="texto2">#a6a6ab</color>
+    <color name="borde">#333338</color>
+    <color name="ambar">#ffb020</color>
+    <bool name="claro">false</bool>
+</resources>

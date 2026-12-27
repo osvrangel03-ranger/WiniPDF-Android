@@ -1,0 +1,7 @@
+.gradle/
+build/
+local.properties
+firma/
+*.apk
+.kotlin/
+pruebas/muestras/

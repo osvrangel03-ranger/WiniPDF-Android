@@ -1,0 +1,26 @@
+plugins { id 'com.android.application' }
+def numero = 1, nombre = "0.1.0"
+def firma = new Properties(); def fFirma = rootProject.file('firma/firma.properties'); if (fFirma.exists()) fFirma.withInputStream { firma.load(it) }
+android {
+    namespace = 'app.winipdf'
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
+    buildToolsVersion = '37.0.0'
+    defaultConfig {
+        applicationId = 'app.winipdf'; minSdk = 26; targetSdk = 36
+        versionCode = numero; versionName = nombre
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' }
+    }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17; coreLibraryDesugaringEnabled = true }
+    signingConfigs { propia { if (fFirma.exists()) { storeFile = rootProject.file('firma/winipdf.jks'); storePassword = firma.clave; keyAlias = 'winipdf'; keyPassword = firma.clave } } }
+    buildTypes { release { minifyEnabled = false; signingConfig = fFirma.exists() ? signingConfigs.propia : signingConfigs.debug } }
+    lint { checkReleaseBuilds = false }
+}
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.8.0'
+    implementation 'androidx.recyclerview:recyclerview:1.4.0'
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+    implementation 'org.readium.kotlin-toolkit:readium-shared:3.4.0'
+    implementation 'org.readium.kotlin-toolkit:readium-streamer:3.4.0'
+    implementation 'org.readium.kotlin-toolkit:readium-navigator:3.4.0'
+    implementation 'me.zhanghai.android.libarchive:library:1.1.7'
+}

@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">WiniPDF</string>
+    <style name="Wini" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/fondo</item>
+        <item name="android:colorBackground">@color/fondo</item>
+        <item name="colorPrimary">@color/ambar</item>
+        <item name="colorAccent">@color/ambar</item>
+        <item name="colorControlNormal">@color/texto</item>
+        <item name="android:textColorPrimary">@color/texto</item>
+        <item name="android:textColorSecondary">@color/texto2</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">@bool/claro</item>
+        <item name="alertDialogTheme">@style/Dialogo</item>
+    </style>
+    <style name="Dialogo" parent="ThemeOverlay.AppCompat.Dialog.Alert">
+        <item name="android:colorBackground">@color/panel</item>
+        <item name="colorBackgroundFloating">@color/panel</item>
+        <item name="colorAccent">@color/ambar</item>
+    </style>
+    <style name="Invisible" parent="Wini">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+    </style>
+</resources>
