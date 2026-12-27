@@ -1,7 +1,7 @@
 ﻿# Arma y firma el APK. Antes de cada versión nueva, sube "numero" y "nombre" en app\build.gradle.
 $ErrorActionPreference = 'Stop'
 $t = "$env:USERPROFILE\Tools"; $h = "$t\android-simplymusic"; $gradle = 'gradle'
-# En la PC de Osvaldo: Gradle y SDK compartidos (solo lectura) y caché propia. En otra: JAVA_HOME, ANDROID_HOME y gradle del PATH.
+# En la PC del autor: Gradle y SDK compartidos (solo lectura) y caché propia. En otra: JAVA_HOME, ANDROID_HOME y gradle del PATH.
 if (Test-Path "$h\gradle") {
   $gradle = "$h\gradle\bin\gradle.bat"; $env:ANDROID_HOME = "$h\sdk"
   $env:GRADLE_USER_HOME = "$t\android-winipdf\cache"; $env:GRADLE_RO_DEP_CACHE = "$h\cache\caches"
