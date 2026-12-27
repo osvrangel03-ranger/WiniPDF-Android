@@ -8,6 +8,9 @@ Lector de PDF, EPUB y cómics (CBR y CBZ) para el S23. Sin anuncios, cuentas ni 
 - **0.1.1**: Osvaldo confirmó en su S23 que abre y escanea bien todo el teléfono.
 - **0.2.0**: colecciones, burbuja doble, menús nuevos y memoria de la última vista. Osvaldo la probó en su S23 y respondió "todo bien" a la lista de colecciones, copiar, y reabrir en la misma vista y página. También confirmó que EPUB y cómics abren bien.
 
+- **Publicada** el 2026-12-26 como versión estable: <https://github.com/osvrangel03-ranger/WiniPDF-Android>, GPL-3.0, enlazada con el repositorio de Windows en ambos sentidos. **Faltan las capturas** en el README y la release.
+- Con GPL-3.0, la licencia UnRAR de junrar no es compatible: descartarlo para RAR4 sólido salvo que se cambie la licencia.
+
 ### Qué trae la 0.2.0 (pedido por Osvaldo)
 - Burbuja doble Todos / Colecciones. La app reabre en la última vista, incluida la colección abierta.
 - Colección = carpeta real, creada donde el usuario elija o ya existente. Dentro: avance total, Leyendo, Sin empezar y Leídos.
