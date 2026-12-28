@@ -1,5 +1,5 @@
 plugins { id 'com.android.application' }
-def numero = 3, nombre = "0.2.0"
+def numero = 4, nombre = "0.3.0"
 def firma = new Properties(); def fFirma = rootProject.file('firma/firma.properties'); if (fFirma.exists()) fFirma.withInputStream { firma.load(it) }
 android {
     namespace = 'app.winipdf'
@@ -13,6 +13,10 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17; coreLibraryDesugaringEnabled = true }
     signingConfigs { propia { if (fFirma.exists()) { storeFile = rootProject.file('firma/winipdf.jks'); storePassword = firma.clave; keyAlias = 'winipdf'; keyPassword = firma.clave } } }
     buildTypes { release { minifyEnabled = false; signingConfig = fFirma.exists() ? signingConfigs.propia : signingConfigs.debug } }
+    // Solo lectura: con el NDK se quitan los símbolos de depuración de OpenDocument.core, que pesan más de 100 MB.
+    ndkVersion = '28.2.13676358'
+    def ndk = new File(System.getProperty('user.home'), 'Tools/android-emugames/sdk/ndk/28.2.13676358'); if (ndk.exists()) ndkPath = ndk.path
+    packaging { jniLibs { useLegacyPackaging = true } } // comprimidas: el APK pesa casi la mitad
     lint { checkReleaseBuilds = false }
 }
 dependencies {
@@ -22,5 +26,6 @@ dependencies {
     implementation 'org.readium.kotlin-toolkit:readium-shared:3.4.0'
     implementation 'org.readium.kotlin-toolkit:readium-streamer:3.4.0'
     implementation 'org.readium.kotlin-toolkit:readium-navigator:3.4.0'
+    implementation 'app.opendocument:odr-core-android:7.17.0'
     implementation 'me.zhanghai.android.libarchive:library:1.1.7'
 }

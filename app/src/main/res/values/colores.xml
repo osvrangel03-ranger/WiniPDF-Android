@@ -9,4 +9,7 @@
     <color name="boton">#ffb020</color>
     <color name="sobre_boton">#2b2620</color>
     <bool name="claro">true</bool>
+    <color name="word">#1f5fbf</color>
+    <color name="excel">#1e7a45</color>
+    <color name="powerpoint">#c4481f</color>
 </resources>

@@ -62,12 +62,21 @@ La virtualización de la PC está apagada en la BIOS: el emulador necesitaría e
 
 **Respaldar `firma\`**: no está en git. Sin esa llave no se puede actualizar la app instalada sin perder el progreso.
 
-## Etapa 2: prueba de Office en curso
+## Etapa 2: Office dentro de WiniPDF (0.3.0, en la rama `office`)
 
-Word, Excel y PowerPoint con OpenDocument.core 7.17.0 (MPL-2.0, Maven Central). El módulo `prueba-office` arma una app aparte, "Prueba Office" (`app.winipdf.prueba`), que solo trabaja con copias.
+Osvaldo pidió pasar directo a la versión conjunta. **Compila y está firmada con la misma llave; no se ha probado en un aparato.** La 0.2.0 sigue siendo la estable (`main`, etiqueta `v0.2.0` y release). No juntar `office` con `main` ni publicarla hasta que él la confirme.
 
-- **Peso**: el paquete es de 172 MB, pero en la app suma unos 5 MB (solo arm64 y sin símbolos de depuración, que quita el NDK de `Tools\android-emugames`).
-- **Según su documentación**: crea, edita y guarda DOCX, XLSX y PPTX, sin internet. La edición ocurre en un WebView y al guardar se aplica al archivo.
-- **Sin comprobar**: que corra en el S23, que el teclado escriba bien y que Word o WPS abran lo guardado.
+- **Biblioteca**: OpenDocument.core 7.17.0 (MPL-2.0, Maven Central). Edita en un WebView, sin internet. El APK pasa de 16 a 29 MB.
+- **Abre y edita** DOCX, XLSX y PPTX; **solo lee** DOC, XLS, PPT y los que tienen contraseña.
+- **Botón +**: crea Word, Excel, PowerPoint o una colección y pregunta nombre y carpeta. Sin el permiso general, pregunta el propio Android.
+- **Se abre para leer**; "Editar" muestra las herramientas. Guardar es a mano.
+- **Guardado** (`Office.kt`): los cambios se aplican a una copia fresca de lo que se abrió, el resultado se vuelve a leer y solo entonces reemplaza al archivo de golpe. Si otra app lo cambió mientras tanto, pregunta.
+- **Autoguardado**: 8 segundos después de un cambio y al salir de la app, en la carpeta privada, nunca sobre el archivo. Al volver ofrece recuperar.
+- **Versión anterior**: antes del primer guardado de cada edición se aparta cómo estaba (las últimas 15). Se saca desde los tres puntos.
+- **Identidad**: la de Office es su ubicación, no su contenido, porque cambia al editarse. En las colecciones van en "Documentos" y no cuentan para el avance de lectura.
+- `prueba-office` ya cumplió: borrarlo cuando la 0.3.0 quede confirmada.
 
-Si funciona: agregar los formatos en `Formato.kt`, su pantalla y su portada; el + para crear preguntando dónde; autoguardado en una carpeta privada de la app (no en la caché, que Android puede vaciar). Si falla: plan B, Collabora.
+**Comprobado en PC**: reconoce Word, Excel y PowerPoint reales y rechaza uno falso; permisos sin cambios (sin internet).
+**Falta en el S23**: escribir con el teclado, guardar y reabrir, abrir lo guardado en Word o WPS, recuperar tras cerrar de golpe, documentos grandes.
+
+**Volver atrás**: Android no deja instalar la 0.2.0 encima de la 0.3.0, y desinstalar borra el progreso. Si hay que regresar, armar el código de `v0.2.0` con un número de versión mayor. La base de datos no cambió, así que el progreso se conserva.

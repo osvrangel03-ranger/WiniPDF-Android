@@ -50,6 +50,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var filtros: LinearLayout
     private lateinit var burbuja: BurbujaDoble
     private lateinit var confirmar: TextView
+    private lateinit var crear: View
     private var espera: AlertDialog? = null
 
     private var cargado = false
@@ -84,7 +85,7 @@ class MainActivity : AppCompatActivity() {
         val a = App.ajustes(this); if (veiaTodo || a.getBoolean("ofrecido", false)) return
         a.edit().putBoolean("ofrecido", true).apply()
         AlertDialog.Builder(this).setTitle("¿Busco en todo el teléfono?")
-            .setMessage("WiniPDF puede encontrar solo tus PDF, EPUB y cómics. Android te pedirá activar el acceso a todos los archivos. WiniPDF solo mueve o copia lo que tú le digas, y no tiene permiso de internet.")
+            .setMessage("WiniPDF puede encontrar solo tus PDF, EPUB, cómics y documentos de Office. Android te pedirá activar el acceso a todos los archivos. WiniPDF solo mueve o copia lo que tú le digas, y no tiene permiso de internet.")
             .setPositiveButton("Permitir") { _, _ -> pedirTodo() }.setNegativeButton("Ahora no", null).show()
     }
 
@@ -124,7 +125,7 @@ class MainActivity : AppCompatActivity() {
             visibility = View.GONE
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(32), 0, dp(32), dp(48))
             addView(texto("Aquí van tus documentos", 20f, negrita = true).apply { gravity = Gravity.CENTER })
-            addView(texto("PDF, EPUB y cómics CBR o CBZ. WiniPDF puede buscarlos en todo el teléfono o abrir solo los que elijas.", 15f, R.color.texto2).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(20)) })
+            addView(texto("PDF, EPUB, cómics y documentos de Word, Excel o PowerPoint. WiniPDF puede buscarlos en todo el teléfono o abrir solo los que elijas.", 15f, R.color.texto2).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(20)) })
             addView(boton("Buscar en el teléfono", true) { if (base.veTodo()) escanear(true) else pedirTodo() }, dp(220), dp(48))
             addView(boton("Elegir archivo", false) { elegirArchivo() }, LinearLayout.LayoutParams(dp(220), dp(48)).apply { topMargin = dp(10) })
         }
@@ -132,20 +133,24 @@ class MainActivity : AppCompatActivity() {
         confirmar = boton("", true) { eligiendo?.let { c -> val l = todos.filter { it.id in marcados }; if (l.isNotEmpty()) preguntarTraslado(l, c) } }.apply { elevation = dp(4).toFloat(); visibility = View.GONE }
         val abajo = FrameLayout.LayoutParams(dp(260), dp(52), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
         caja.addView(confirmar, abajo)
+        crear = icono(R.drawable.ic_crear, "Crear") { elegirQueCrear() }.apply { background = tocable(getColor(R.color.boton), dp(18)); elevation = dp(4).toFloat() }
+        val esquina = FrameLayout.LayoutParams(dp(60), dp(60), Gravity.BOTTOM or Gravity.END)
+        caja.addView(crear, esquina)
         col.addView(caja, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         setContentView(col)
 
         ViewCompat.setOnApplyWindowInsetsListener(col) { _, i ->
             val s = i.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
             col.setPadding(s.left, s.top, s.right, 0); lista.setPadding(dp(10), 0, dp(10), dp(88) + s.bottom)
-            abajo.bottomMargin = s.bottom + dp(16); confirmar.layoutParams = abajo; i
+            abajo.bottomMargin = s.bottom + dp(16); confirmar.layoutParams = abajo
+            esquina.setMargins(0, 0, dp(18), s.bottom + dp(18)); crear.layoutParams = esquina; i
         }
         lista.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) lista.post { columnas(r - l) } }
         columnas(resources.displayMetrics.widthPixels)
         onBackPressedDispatcher.addCallback(this, atras)
         veiaTodo = base.veTodo()
         pintar()
-        if (b == null) { escanear(false); ofrecerTodo() }
+        if (b == null) { escanear(false); ofrecerTodo(); avisarPendientes() }
     }
 
     private val atras = object : OnBackPressedCallback(false) { override fun handleOnBackPressed() = volver() }
@@ -221,7 +226,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun abrirNuevo(u: Uri) = hilo.execute {
         val r = runCatching { base.registrar(u) }
-        runOnUiThread { r.getOrNull()?.let { AbrirActivity.abrir(this, it, u) } ?: aviso(if (r.isFailure) "No se pudo leer el archivo" else "WiniPDF no reconoce este formato") }
+        runOnUiThread { r.getOrNull()?.let { AbrirActivity.abrir(this, it, if (it.uri.scheme == "file") it.uri else u) } ?: aviso(if (r.isFailure) "No se pudo leer el archivo" else "WiniPDF no reconoce este formato") }
     }
 
     private fun explorar(u: Uri) {
@@ -231,7 +236,7 @@ class MainActivity : AppCompatActivity() {
         aviso("Abriendo $nombre…")
         rastreo.execute {
             val ids = runCatching { base.escanearArbol(u) {} }.getOrDefault(emptySet()); refrescar()
-            runOnUiThread { if (ids.isEmpty()) aviso("No hay PDF, EPUB ni cómics en esa carpeta") else { terminarEleccion(); explorando = nombre to ids; filtro = null; pintar(); lista.scrollToPosition(0) } }
+            runOnUiThread { if (ids.isEmpty()) aviso("No hay documentos que pueda abrir en esa carpeta") else { terminarEleccion(); explorando = nombre to ids; filtro = null; pintar(); lista.scrollToPosition(0) } }
         }
     }
 
@@ -259,32 +264,84 @@ class MainActivity : AppCompatActivity() {
         val v = packageManager.getPackageInfo(packageName, 0).versionName
         AlertDialog.Builder(this).setTitle("WiniPDF $v").setMessage(
             "Sin anuncios, sin cuentas y sin permiso de internet: tus documentos no salen del teléfono.\n\n" +
-                "Usa Readium Kotlin Toolkit (BSD-3-Clause), libarchive (BSD) con libarchive-android (Apache 2.0) y AndroidX (Apache 2.0)."
+                "Usa Readium Kotlin Toolkit (BSD-3-Clause), libarchive (BSD) con libarchive-android (Apache 2.0), OpenDocument.core (MPL-2.0) y AndroidX (Apache 2.0).\n\nCódigo: github.com/osvrangel03-ranger/WiniPDF-Android (GPL-3.0)"
         ).setPositiveButton("Cerrar", null).show()
     }
 
+    // ---- crear documentos ----
+    private val pedirNuevo = registerForActivityResult(CrearArchivo()) { u -> val f = nuevo; if (u != null && f != null) crearEn(f) { t ->
+        (contentResolver.openOutputStream(u, "wt") ?: throw java.io.IOException()).use { s -> t.inputStream().use { it.copyTo(s) } }; base.registrar(u) to u
+    } }
+    private var nuevo: Formato? = null
+
+    private fun elegirQueCrear() {
+        val tipos = listOf(Formato.WORD, Formato.EXCEL, Formato.POWERPOINT)
+        AlertDialog.Builder(this).setTitle("Crear").setItems((listOf("Documento de Word", "Hoja de Excel", "Presentación de PowerPoint") + "Colección").toTypedArray()) { _, i ->
+            tipos.getOrNull(i)?.let(::crearDocumento) ?: crearColeccion()
+        }.show()
+    }
+
+    private fun crearDocumento(f: Formato) {
+        val ext = when (f) { Formato.WORD -> "docx"; Formato.EXCEL -> "xlsx"; else -> "pptx" }
+        // Sin el permiso general, Android mismo pregunta dónde.
+        if (!base.veTodo()) { nuevo = f; pedirNuevo.launch(Office.TIPOS.getValue(ext) to "Documento.$ext"); return }
+        pedirNombreYLugar("Crear ${f.etiqueta}", "dondeDocumentos", coleccion?.dir) { n, dir, listo, mal ->
+            val d = File(dir, "$n.$ext")
+            if (d.exists()) mal("Ya hay uno con ese nombre") else {
+                listo(); crearEn(f) { t ->
+                    val g = Traslado.copiar({ t.inputStream() }, dir, d.name, t.length(), 0)
+                    android.media.MediaScannerConnection.scanFile(this, arrayOf(g.path), null, null)
+                    val id = base.anotarArchivo(g); id?.let(base::buscar) to Uri.fromFile(g)
+                }
+            }
+        }
+    }
+
+    /** Lo arma en privado y [poner] lo lleva a su lugar; después se abre listo para escribir. */
+    private fun crearEn(f: Formato, poner: (File) -> Pair<Documento?, Uri>) = Office.hilo.execute {
+        val t = File.createTempFile("nuevo", null, cacheDir)
+        val r = runCatching { Office.crear(f, t); poner(t) }; t.delete()
+        runOnUiThread {
+            val (d, u) = r.getOrNull() ?: (null to null)
+            if (d == null || u == null) aviso("No se pudo crear ahí. Prueba con otra carpeta.") else AbrirActivity.abrir(this, d, u, true) { putExtra("editar", true) }
+        }
+    }
+
+    /** Si la app se cerró de golpe mientras se editaba algo. */
+    private fun avisarPendientes() = hilo.execute {
+        val l = Office.pendientes(this).sortedByDescending { it.cuando }.mapNotNull { base.buscar(it.id) }; if (l.isEmpty()) return@execute
+        runOnUiThread { if (!isFinishing) AlertDialog.Builder(this).setTitle("Quedaron cambios sin guardar").setItems(l.map { it.nombre }.toTypedArray()) { _, i -> AbrirActivity.abrir(this, l[i]) }.setNegativeButton("Luego", null).show() }
+    }
+
     // ---- colecciones ----
-    private fun crearColeccion(alCrear: (Coleccion) -> Unit = { abrirColeccion(it.id) }) = conPermiso {
+    /** Pide nombre y carpeta. [usar] recibe ambos y decide: cerrar el diálogo (primer aviso) o marcar un error en el nombre (segundo). */
+    private fun pedirNombreYLugar(titulo: String, recuerdo: String, sugerida: File?, usar: (String, File, () -> Unit, (String) -> Unit) -> Unit) {
         val a = App.ajustes(this)
-        var donde = a.getString("dondeColecciones", null)?.let(::File)?.takeIf { it.isDirectory }
+        var donde = sugerida?.takeIf { it.isDirectory } ?: a.getString(recuerdo, null)?.let(::File)?.takeIf { it.isDirectory }
             ?: @Suppress("DEPRECATION") Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
         val nombre = EditText(this).apply { hint = "Nombre"; setSingleLine(); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
         val lugar = texto("", 14f, R.color.texto2).apply { setPadding(dp(4), dp(12), dp(4), dp(12)) }
         fun rotular() { lugar.text = "Se guarda en ${ElegirCarpeta.rutaCorta(donde)}\nToca para cambiar" }
-        rotular(); lugar.setOnClickListener { ElegirCarpeta(this, "¿Dónde la guardo?", donde.takeIf { it.isDirectory }) { donde = it; rotular() } }
+        rotular(); lugar.setOnClickListener { ElegirCarpeta(this, "¿Dónde lo guardo?", donde.takeIf { it.isDirectory }) { donde = it; rotular() } }
         val caja = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0); addView(nombre); addView(lugar) }
-        val d = AlertDialog.Builder(this).setTitle("Crear colección").setView(caja).setPositiveButton("Crear", null).setNegativeButton("Cancelar", null).create()
+        val d = AlertDialog.Builder(this).setTitle(titulo).setView(caja).setPositiveButton("Crear", null).setNegativeButton("Cancelar", null).create()
         d.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE); d.show(); nombre.requestFocus()
         d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { // propio, para no cerrar si falta el nombre
             val n = Traslado.limpiarNombre(nombre.text.toString())
-            if (n.isEmpty()) { nombre.error = "Ponle un nombre"; return@setOnClickListener }
+            if (n.isEmpty()) nombre.error = "Ponle un nombre"
+            else if (!donde.isDirectory && !donde.mkdirs()) nombre.error = "No se pudo crear aquí"
+            else usar(n, donde, { a.edit().putString(recuerdo, donde.path).apply(); d.dismiss() }) { nombre.error = it }
+        }
+    }
+
+    private fun crearColeccion(alCrear: (Coleccion) -> Unit = { abrirColeccion(it.id) }) = conPermiso {
+        pedirNombreYLugar("Crear colección", "dondeColecciones", null) { n, donde, listo, mal ->
             val dir = File(donde, n)
-            fun seguir() { a.edit().putString("dondeColecciones", donde.path).apply(); d.dismiss(); guardarColeccion(n, dir, alCrear) }
             when {
                 dir.isDirectory -> AlertDialog.Builder(this).setTitle("Esa carpeta ya existe").setMessage("¿La uso como colección con lo que tenga dentro?")
-                    .setPositiveButton("Usarla") { _, _ -> seguir() }.setNegativeButton("Otro nombre", null).show()
-                dir.mkdirs() -> seguir()
-                else -> nombre.error = "No se pudo crear aquí"
+                    .setPositiveButton("Usarla") { _, _ -> listo(); guardarColeccion(n, dir, alCrear) }.setNegativeButton("Otro nombre", null).show()
+                dir.mkdirs() -> { listo(); guardarColeccion(n, dir, alCrear) }
+                else -> mal("No se pudo crear aquí")
             }
         }
     }
@@ -363,6 +420,7 @@ class MainActivity : AppCompatActivity() {
         atras.isEnabled = dentro || buscador.visibility == View.VISIBLE
         confirmar.visibility = if (elige != null && marcados.isNotEmpty()) View.VISIBLE else View.GONE
         confirmar.text = if (marcados.size == 1) "Agregar 1 documento" else "Agregar ${marcados.size} documentos"
+        crear.visibility = if (elige == null && exp == null && buscador.visibility != View.VISIBLE) View.VISIBLE else View.GONE
         vacio.visibility = if (cargado && todos.isEmpty() && !enColecciones && !dentro) View.VISIBLE else View.GONE
 
         filas = if (!cargado) emptyList() else buildList {
@@ -375,12 +433,12 @@ class MainActivity : AppCompatActivity() {
                 }
                 c != null -> {
                     if (limpio) {
-                        if (c.docs.isNotEmpty()) add(Resumen("${c.docs.count { it.leido }} de ${c.docs.size} leídos · ${(c.progreso * 100).toInt()} %", c.progreso))
-                        else add(if (c.dir.isDirectory) "Todavía no hay nada aquí" else "La carpeta de esta colección ya no está en el teléfono")
+                        if (c.lecturas.isNotEmpty()) add(Resumen("${c.lecturas.count { it.leido }} de ${c.lecturas.size} leídos · ${(c.progreso * 100).toInt()} %", c.progreso))
+                        else if (c.docs.isEmpty()) add(if (c.dir.isDirectory) "Todavía no hay nada aquí" else "La carpeta de esta colección ya no está en el teléfono")
                     }
                     fun seccion(n: String, l: List<Documento>) { if (l.isNotEmpty()) { add(n); addAll(l) } }
-                    val (leidos, resto) = t.partition { it.leido }; val (leyendo, nuevos) = resto.partition { it.posicion != null }
-                    seccion("Leyendo", leyendo.sortedByDescending { it.abierto }); seccion("Sin empezar", nuevos); seccion("Leídos", leidos)
+                    val (office, lecturas) = t.partition { it.formato.office }; val (leidos, resto) = lecturas.partition { it.leido }; val (leyendo, nuevos) = resto.partition { it.posicion != null }
+                    seccion("Leyendo", leyendo.sortedByDescending { it.abierto }); seccion("Sin empezar", nuevos); seccion("Leídos", leidos); seccion("Documentos", office)
                     if (limpio) add(Mas("Agregar") { elegirPara(c) })
                 }
                 else -> {
@@ -416,7 +474,7 @@ class MainActivity : AppCompatActivity() {
         }
         fun poner(d: Documento) {
             val portada = imagenes[0]; val elige = eligiendo != null; val si = elige && d.id in marcados
-            reserva.text = d.formato.etiqueta; nombre.text = d.nombre
+            reserva.text = d.formato.etiqueta; reserva.setTextColor(getColor(when (d.formato) { Formato.WORD -> R.color.word; Formato.EXCEL -> R.color.excel; Formato.POWERPOINT -> R.color.powerpoint; else -> R.color.ambar })); nombre.text = d.nombre
             detalle.text = when { d.leido -> "Leído"; d.posicion == null -> d.formato.etiqueta; else -> "${(d.progreso * 100).toInt()} %" }
             avance(d.progreso, d.posicion != null)
             marca.visibility = if (elige) View.VISIBLE else View.GONE; marca.text = if (si) "✓" else ""
@@ -428,8 +486,9 @@ class MainActivity : AppCompatActivity() {
         }
         fun poner(c: Coleccion) {
             reserva.text = if (c.docs.isEmpty()) "Vacía" else ""; nombre.text = c.nombre
-            detalle.text = if (c.docs.isEmpty()) "0" else "${c.docs.size} · ${(c.progreso * 100).toInt()} %"; avance(c.progreso, c.docs.isNotEmpty())
-            imagenes.forEachIndexed { i, img -> c.docs.getOrNull(i)?.let { d -> Portadas.poner(img, d) { t -> base.ponerTitulo(d.id, t) } } ?: run { img.tag = null; img.setImageBitmap(null) } }
+            detalle.text = if (c.docs.isEmpty()) "0" else "${c.docs.size}" + if (c.lecturas.isEmpty()) "" else " · ${(c.progreso * 100).toInt()} %"; avance(c.progreso, c.lecturas.isNotEmpty())
+            val caras = c.lecturas + c.docs.filter { it.formato.office } // las que tienen portada, primero
+            imagenes.forEachIndexed { i, img -> caras.getOrNull(i)?.let { d -> Portadas.poner(img, d) { t -> base.ponerTitulo(d.id, t) } } ?: run { img.tag = null; img.setImageBitmap(null) } }
             v.contentDescription = "Colección ${c.nombre}, ${c.docs.size} documentos"
             v.setOnClickListener { abrirColeccion(c.id) }; v.setOnLongClickListener { quitarColeccion(c); true }
         }

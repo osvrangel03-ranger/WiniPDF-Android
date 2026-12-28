@@ -7,4 +7,7 @@
     <color name="borde">#333338</color>
     <color name="ambar">#ffb020</color>
     <bool name="claro">false</bool>
+    <color name="word">#8ab4f8</color>
+    <color name="excel">#81c995</color>
+    <color name="powerpoint">#f6a07c</color>
 </resources>

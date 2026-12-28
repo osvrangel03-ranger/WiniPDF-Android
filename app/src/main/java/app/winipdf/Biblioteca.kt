@@ -30,12 +30,15 @@ data class Documento(
 }
 
 data class Coleccion(val id: Long, val nombre: String, val dir: File, val docs: List<Documento>) {
-    val progreso get() = if (docs.isEmpty()) 0f else docs.sumOf { if (it.leido) 1.0 else it.progreso.toDouble() }.toFloat() / docs.size
+    /** Los que tienen avance. Los de Office se editan, no se terminan. */
+    val lecturas = docs.filter { !it.formato.office }
+    val progreso get() = if (lecturas.isEmpty()) 0f else lecturas.sumOf { if (it.leido) 1.0 else it.progreso.toDouble() }.toFloat() / lecturas.size
 }
 
 /**
  * Los documentos conocidos y por dónde va cada uno. La identidad sale del contenido (tamaño + primeros
- * 64 KB), así el progreso sobrevive a mover o renombrar el archivo y a abrirlo desde otra app.
+ * 64 KB), así el progreso sobrevive a mover o renombrar el archivo y a abrirlo desde otra app. Los de Office
+ * cambian al editarlos y los recién creados son iguales entre sí: su identidad es el lugar donde están.
  */
 class Biblioteca private constructor(private val ctx: Context) : SQLiteOpenHelper(ctx, "biblioteca.db", null, 2) {
 
@@ -101,15 +104,27 @@ class Biblioteca private constructor(private val ctx: Context) : SQLiteOpenHelpe
 
     /** Anota un archivo abierto a mano o desde otra app. null: no es un formato conocido. */
     fun registrar(uri: Uri): Documento? {
+        rutaReal(uri)?.let { f -> return anotarArchivo(f)?.let(::buscar)?.copy(uri = Uri.fromFile(f)) }
         var nombre = uri.lastPathSegment?.substringAfterLast('/') ?: "Documento"; var tam = -1L
         if (uri.scheme == "content") runCatching {
             ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use {
                 if (it.moveToFirst()) { it.getString(0)?.let { n -> nombre = n }; if (!it.isNull(1)) tam = it.getLong(1) }
             }
         }
+        runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
         val fijo = runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }.isSuccess
         return anotar(uri, nombre, tam, 0, if (fijo) SUELTO else TEMPORAL)?.let(::buscar)
     }
+
+    /** Un archivo de Office elegido con el explorador de Android, si está en la memoria del teléfono: así no sale dos veces. */
+    private fun rutaReal(uri: Uri): File? = runCatching {
+        if (!veTodo() || uri.authority != "com.android.externalstorage.documents") return null
+        val (disco, ruta) = DocumentsContract.getDocumentId(uri).split(":", limit = 2)
+        val raiz = if (disco == "primary") @Suppress("DEPRECATION") Environment.getExternalStorageDirectory() else File("/storage/$disco")
+        File(raiz, ruta).takeIf { it.isFile && it.extension.lowercase().let { e -> e.startsWith("doc") || e.startsWith("xls") || e.startsWith("ppt") } }
+    }.getOrNull()
+
+    private fun idDeOffice(uri: Uri) = MessageDigest.getInstance("SHA-1").digest("office:$uri".toByteArray()).joinToString("") { "%02x".format(it) }
 
     private fun anotar(uri: Uri, nombre: String, tamDicho: Long, fecha: Long, origen: String): String? {
         val b = ByteArray(65536); var n = 0
@@ -119,7 +134,7 @@ class Biblioteca private constructor(private val ctx: Context) : SQLiteOpenHelpe
         }
         val f = Formato.detectar(b.copyOf(n), nombre) ?: return null
         val h = MessageDigest.getInstance("SHA-1").apply { update(b, 0, n); update(tam.toString().toByteArray()) }
-        val id = h.digest().joinToString("") { "%02x".format(it) }
+        val id = if (f.office) idDeOffice(uri) else h.digest().joinToString("") { "%02x".format(it) }
         val db = writableDatabase
         val previo = db.rawQuery("SELECT origen FROM doc WHERE id=?", arrayOf(id)).use { if (it.moveToFirst()) it.getString(0) else null }
         val cv = ContentValues().apply { put("uri", uri.toString()); put("tam", tam); put("fecha", fecha); put("origen", origen) }
@@ -223,7 +238,7 @@ class Biblioteca private constructor(private val ctx: Context) : SQLiteOpenHelpe
 
     fun nombreDeArchivo(d: Documento): String = (if (d.uri.scheme == "file") d.uri.lastPathSegment else runCatching {
         ctx.contentResolver.query(d.uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-    }.getOrNull())?.let(Traslado::limpiarNombre)?.ifEmpty { null } ?: (Traslado.limpiarNombre(d.nombre) + when (d.formato) { Formato.PDF -> ".pdf"; Formato.EPUB -> ".epub"; Formato.COMIC -> ".cbz" })
+    }.getOrNull())?.let(Traslado::limpiarNombre)?.ifEmpty { null } ?: (Traslado.limpiarNombre(d.nombre) + when (d.formato) { Formato.PDF -> ".pdf"; Formato.EPUB -> ".epub"; Formato.COMIC -> ".cbz"; Formato.WORD -> ".docx"; Formato.EXCEL -> ".xlsx"; Formato.POWERPOINT -> ".pptx" })
 
     /** Lleva un documento a la carpeta de una colección. Lo que vino de otra app o de una USB solo se copia. */
     fun llevar(d: Documento, dir: File, mover: Boolean) {
@@ -232,6 +247,10 @@ class Biblioteca private constructor(private val ctx: Context) : SQLiteOpenHelpe
             f != null && mover -> Traslado.mover(f, dir).also { olvidarArchivo(f) }
             f != null -> Traslado.copiar({ f.inputStream() }, dir, f.name, f.length(), f.lastModified())
             else -> Traslado.copiar({ ctx.contentResolver.openInputStream(d.uri) ?: throw java.io.IOException() }, dir, nombreDeArchivo(d), -1, 0)
+        }
+        if (d.formato.office && f != null && mover) idDeOffice(Uri.fromFile(nuevo)).let { id -> // conserva sus datos en el lugar nuevo
+            writableDatabase.delete("doc", "id=?", arrayOf(id)); cambiar(d.id, "id" to id, "uri" to Uri.fromFile(nuevo))
+            Office.sesion(ctx, d.id).renameTo(Office.sesion(ctx, id)) // y lo que tenga sin guardar
         }
         anotarArchivo(nuevo)
         MediaScannerConnection.scanFile(ctx, listOfNotNull(nuevo.path, f?.path?.takeIf { mover }).toTypedArray(), null, null) // que otras apps se enteren

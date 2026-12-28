@@ -44,6 +44,7 @@ object Portadas {
     private fun reducir(b: Bitmap) = if (b.width <= ANCHO) b else Bitmap.createScaledBitmap(b, ANCHO, (b.height.toLong() * ANCHO / b.width).toInt().coerceIn(1, ANCHO * 3), true)
 
     private fun hacer(ctx: Context, d: Documento, alTitulo: (String) -> Unit): Bitmap? = when (d.formato) {
+        Formato.WORD, Formato.EXCEL, Formato.POWERPOINT -> null // cambian al editarlos: llevan su nombre y color
         Formato.PDF -> Biblioteca.abrir(ctx, d.uri).use { p ->
             PdfRenderer(p).use { r -> r.openPage(0).use { g ->
                 Bitmap.createBitmap(ANCHO, (ANCHO * g.height / g.width).coerceIn(1, ANCHO * 3), Bitmap.Config.ARGB_8888).also {

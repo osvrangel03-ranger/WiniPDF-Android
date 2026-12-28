@@ -3,13 +3,19 @@ package app.winipdf
 import android.app.Activity
 
 /**
- * Formatos que abre la app. Para sumar uno (Office, etapa 2): agregar aquí su valor con la pantalla
+ * Formatos que abre la app. Para sumar uno: agregar aquí su valor con la pantalla
  * que lo abre, reconocerlo en [detectar] y darle portada en Portadas.
  */
 enum class Formato(val etiqueta: String, val pantalla: Class<out Activity>) {
     PDF("PDF", PdfActivity::class.java),
     EPUB("EPUB", EpubActivity::class.java),
-    COMIC("Cómic", ComicActivity::class.java);
+    COMIC("Cómic", ComicActivity::class.java),
+    WORD("Word", OfficeActivity::class.java),
+    EXCEL("Excel", OfficeActivity::class.java),
+    POWERPOINT("PowerPoint", OfficeActivity::class.java);
+
+    /** Se editan, así que no tienen "por dónde vas" ni una identidad que salga del contenido. */
+    val office get() = pantalla == OfficeActivity::class.java
 
     companion object {
         const val CABECERA = 1100
@@ -24,8 +30,10 @@ enum class Formato(val etiqueta: String, val pantalla: Class<out Activity>) {
                 empieza('P'.code, 'K'.code, 3, 4) -> when {
                     texto.startsWith("mimetypeapplication/epub+zip", 30) || ext == "epub" -> EPUB
                     ext in COMICS -> COMIC
-                    else -> null
+                    else -> OFFICE[ext]?.takeIf { ext.length == 4 }
                 }
+                // Los de antes de 2007 y los que tienen contraseña
+                empieza(0xD0, 0xCF, 0x11, 0xE0) -> OFFICE[ext]
                 empieza('R'.code, 'a'.code, 'r'.code, '!'.code) || empieza('7'.code, 'z'.code, 0xBC, 0xAF) ||
                     texto.startsWith("ustar", 257) -> if (ext in COMICS) COMIC else null
                 else -> null
@@ -33,10 +41,11 @@ enum class Formato(val etiqueta: String, val pantalla: Class<out Activity>) {
         }
 
         private val COMICS = setOf("cbz", "cbr", "cb7", "cbt")
-        private val EXTENSIONES = COMICS + setOf("pdf", "epub")
+        private val OFFICE = mapOf("docx" to WORD, "doc" to WORD, "xlsx" to EXCEL, "xls" to EXCEL, "pptx" to POWERPOINT, "ppt" to POWERPOINT)
+        private val EXTENSIONES = COMICS + OFFICE.keys + setOf("pdf", "epub")
 
         /** Para no abrir al escanear una carpeta lo que seguro no es de aquí. */
-        fun quiza(nombre: String) = nombre.substringAfterLast('.', "").lowercase() in EXTENSIONES
+        fun quiza(nombre: String) = !nombre.startsWith("~$") && nombre.substringAfterLast('.', "").lowercase() in EXTENSIONES
     }
 }
 

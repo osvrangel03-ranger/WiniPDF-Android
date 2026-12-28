@@ -44,6 +44,12 @@
                 <data android:mimeType="application/vnd.rar"/>
                 <data android:mimeType="application/x-rar-compressed"/>
                 <data android:mimeType="application/rar"/>
+                <data android:mimeType="application/msword"/>
+                <data android:mimeType="application/vnd.ms-excel"/>
+                <data android:mimeType="application/vnd.ms-powerpoint"/>
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document"/>
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation"/>
             </intent-filter>
             <!-- Exploradores que no conocen el tipo pero dejan ver el nombre. -->
             <intent-filter>
@@ -58,6 +64,12 @@
                 <data android:pathSuffix=".cbz"/>
                 <data android:pathSuffix=".epub"/>
                 <data android:pathSuffix=".pdf"/>
+                <data android:pathSuffix=".docx"/>
+                <data android:pathPattern=".*\\.docx"/>
+                <data android:pathSuffix=".xlsx"/>
+                <data android:pathPattern=".*\\.xlsx"/>
+                <data android:pathSuffix=".pptx"/>
+                <data android:pathPattern=".*\\.pptx"/>
                 <data android:pathPattern=".*\\.cbr"/>
                 <data android:pathPattern=".*\\.cbz"/>
                 <data android:pathPattern=".*\\.epub"/>
@@ -68,5 +80,6 @@
         <activity android:name=".PdfActivity" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density"/>
         <activity android:name=".ComicActivity" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density"/>
         <activity android:name=".EpubActivity" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density"/>
+        <activity android:name=".OfficeActivity" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|density|uiMode|fontScale|locale|layoutDirection"/>
     </application>
 </manifest>
