@@ -90,3 +90,7 @@ Osvaldo abrió un Word con membrete y no se parecía a su PDF. El motor no dibuj
 - **Comprobado en PC** contra Office real con tres Word, un Excel y un PowerPoint de muestra: se ven casi iguales; lo editado cae en su lugar y Word abre lo guardado. **No probado en el teléfono.**
 - **Sigue distinto**: letras que Android no tiene (Aptos, Calibri), así que el renglón corta en otro lado; una fila de tabla alta pasa entera a la hoja siguiente; varias secciones usan los márgenes, encabezado y pie de la primera; no hay gráficas dentro del cuerpo de un Word, SmartArt, sombras ni bordes de estilo por fila.
 - El membrete se ve pero no se edita.
+
+### 0.3.2: icono nuevo
+
+Osvaldo eligió la propuesta D1: la hoja ámbar con la esquina doblada completa sobre fondo oscuro, con la etiqueta "Wini PDF". Al no usar el borde del icono como hoja, ningún recorte de Android la rompe. El dibujo está en `icono/icono.svg`; `generar-anterior.py` hace el icono viejo.
