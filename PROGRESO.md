@@ -94,3 +94,5 @@ Osvaldo abrió un Word con membrete y no se parecía a su PDF. El motor no dibuj
 ### 0.3.2: icono nuevo
 
 Osvaldo eligió la propuesta D1: la hoja ámbar con la esquina doblada completa sobre fondo oscuro, con la etiqueta "Wini PDF". Al no usar el borde del icono como hoja, ningún recorte de Android la rompe. El dibujo está en `icono/icono.svg`; `generar-anterior.py` hace el icono viejo.
+
+**Publicada el 28 de diciembre de 2026** a pedido de Osvaldo: `office` se juntó con `main`, etiqueta y release `v0.3.2`.
