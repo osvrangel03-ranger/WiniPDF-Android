@@ -284,11 +284,16 @@ class OfficeActivity : AppCompatActivity() {
     private fun dibujar(f: File, clave: String?, cerradoCon: DocumentFile? = null): Pagina {
         var a = cerradoCon ?: Office.abrir(f)
         if (a.passwordEncrypted()) { if (clave == null) return Pagina(null, false, a, f); a = a.decrypt(clave) }
-        val d = a.document(); val puede = clave == null && ext in Office.TIPOS && d.isEditable && d.isSavable
-        val s = Html.translate(d, HtmlConfig().apply { editable = puede })
+        var d = a.document(); val puede = clave == null && ext in Office.TIPOS && d.isEditable && d.isSavable
+        // Se dibuja desde una copia más fiel; los cambios se siguen aplicando a la base, que queda intacta.
+        val completo = clave == null && ext in Office.TIPOS; val vista = File(Office.sesion(this, doc.id).apply { mkdirs() }, "vista.$ext")
+        if (completo && runCatching { Fidelidad.copiaParaVer(f, vista) }.getOrDefault(false)) runCatching { Office.abrir(vista).document() }.onSuccess { d.close(); d = it }
+        val s = Html.translate(d, HtmlConfig().apply { editable = puede; textDocumentPagination = doc.formato == Formato.WORD })
         val dir = File(Office.sesion(this, doc.id), "pagina").apply { deleteRecursively(); mkdirs() }
         val p = s.bringOffline(dir.path, listOf(s.listViews().first())).pages().first().path
-        return Pagina(Uri.fromFile(File(p).let { if (it.isAbsolute) it else File(dir, p) }), puede, null, f)
+        val html = File(p).let { if (it.isAbsolute) it else File(dir, p) }
+        if (completo) runCatching { Fidelidad.completar(html, f, assets.open("fidelidad.js").use { it.readBytes() }.toString(Charsets.UTF_8)) }
+        return Pagina(Uri.fromFile(html), puede, null, f)
     }
 
     private fun mostrar(p: Pagina) {

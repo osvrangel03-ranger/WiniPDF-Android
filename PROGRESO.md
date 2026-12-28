@@ -80,3 +80,13 @@ Osvaldo pidió pasar directo a la versión conjunta. **Compila y está firmada c
 **Falta en el S23**: escribir con el teclado, guardar y reabrir, abrir lo guardado en Word o WPS, recuperar tras cerrar de golpe, documentos grandes.
 
 **Volver atrás**: Android no deja instalar la 0.2.0 encima de la 0.3.0, y desinstalar borra el progreso. Si hay que regresar, armar el código de `v0.2.0` con un número de versión mayor. La base de datos no cambió, así que el progreso se conserva.
+
+### 0.3.1: que se vea como en Office
+
+Osvaldo abrió un Word con membrete y no se parecía a su PDF. El motor no dibuja encabezados, pies, marcas de agua, colores de celda ni párrafo, estilos de tabla, gráficas, formas ni formato condicional, y no aplica el estilo "Normal" si el archivo no lo nombra.
+
+- `Fidelidad.kt` + `assets/fidelidad.js`: se dibuja desde una copia retocada y encima se pinta lo que falta. **Los cambios se siguen aplicando al original**: los identificadores de la copia son los mismos (comprobado) y nada de esto llega al archivo guardado. Si algo falla, se ve como en la 0.3.0.
+- Word ahora va por hojas con sus márgenes.
+- **Comprobado en PC** contra Office real con tres Word, un Excel y un PowerPoint de muestra: se ven casi iguales; lo editado cae en su lugar y Word abre lo guardado. **No probado en el teléfono.**
+- **Sigue distinto**: letras que Android no tiene (Aptos, Calibri), así que el renglón corta en otro lado; una fila de tabla alta pasa entera a la hoja siguiente; varias secciones usan los márgenes, encabezado y pie de la primera; no hay gráficas dentro del cuerpo de un Word, SmartArt, sombras ni bordes de estilo por fila.
+- El membrete se ve pero no se edita.
