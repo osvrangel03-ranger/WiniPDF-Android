@@ -1,8 +1,12 @@
 # WiniPDF para Android: progreso
 
-Lector de PDF, EPUB y cómics (CBR y CBZ) para el S23. Sin anuncios, cuentas ni permiso de internet.
+Lector de PDF, EPUB y cómics (CBR y CBZ), con edición de Word, Excel y PowerPoint, para el S23. Sin anuncios, cuentas ni permiso de internet.
 
-## Estado al 2026-12-26: versión 0.2.0, funciona en el S23
+## Estado al 2026-12-28: COMPLETADO Y ESTABLE (0.3.2)
+
+Osvaldo cerró el proyecto: le sirve como está y **no queda nada pendiente**. Lo que se agregue desde aquí es un complemento o una actualización, solo si él lo pide. Lo que abajo figura como faltante o no probado es registro histórico y límites conocidos, no tareas.
+
+## Historial hasta el 2026-12-26: versión 0.2.0, funciona en el S23
 
 - **0.1.0**: se cerraba al crear las portadas. Corregido en la 0.1.1.
 - **0.1.1**: Osvaldo confirmó en su S23 que abre y escanea bien todo el teléfono.
@@ -61,6 +65,14 @@ La virtualización de la PC está apagada en la BIOS: el emulador necesitaría e
 `armar.ps1` compila, firma y deja el APK aquí. Usa el Gradle y el SDK de `Tools\android-simplymusic` solo para leer, y caché propia en `Tools\android-winipdf`.
 
 **Respaldar `firma\`**: no está en git. Sin esa llave no se puede actualizar la app instalada sin perder el progreso.
+
+### Para retomarlo
+
+- Versión actual: `numero = 6`, `nombre = "0.3.2"`.
+- Estable: rama `main`, etiqueta `v0.3.2`. Antes de cada versión, subir `numero` y `nombre` en `app\build.gradle`.
+- El NDK (solo para recortar símbolos) se toma de `Tools\android-emugames\sdk\ndk`. Si se borra esa carpeta, el APK crece o hay que ajustar `ndkPath`. Si se borra `Tools\android-simplymusic`, faltarán Gradle y el SDK.
+- Banco para comparar con Office en la PC, sin teléfono: `pruebas\muestras\banco-office` (no se sube). `muestras.py` crea los documentos, `r.mjs` los dibuja con el mismo motor en WebAssembly (7.17.0), `cdp.mjs` toma la captura con Edge y `ref-*.pdf` son la referencia de Office.
+- La sesión de Claude donde se hizo ("WiniPDF para Android: icono y lector") se cerró el 2026-12-28 y lo útil se pasó a estas notas; si ya no aparece, está en Archivadas.
 
 ## Etapa 2: Office dentro de WiniPDF (0.3.0, en la rama `office`)
 
