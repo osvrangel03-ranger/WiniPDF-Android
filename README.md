@@ -2,7 +2,7 @@
 
 <p align="center"><img src="icono/icono-512.png" width="130" alt="WiniPDF"></p>
 
-<h3 align="center"><a href="https://github.com/osvrangel03-ranger/WiniPDF-Android/releases/download/v0.3.2/WiniPDF-0.3.2.apk">⬇ Descargar WiniPDF para Android (.apk, 29 MB)</a></h3>
+<h3 align="center"><a href="https://github.com/osvrangel03-ranger/WiniPDF-Android/releases/download/v0.3.3/WiniPDF-0.3.3.apk">⬇ Descargar WiniPDF para Android (.apk, 29 MB)</a></h3>
 <p align="center"><sub>Android 8 o posterior · ¿Buscas la de computadora? <a href="https://github.com/osvrangel03-ranger/WiniPDF">WiniPDF para Windows</a></sub></p>
 
 Un lector de **PDF, EPUB y cómics** que también **crea y edita Word, Excel y

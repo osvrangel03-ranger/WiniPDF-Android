@@ -2,7 +2,7 @@
 
 Lector de PDF, EPUB y cómics (CBR y CBZ), con edición de Word, Excel y PowerPoint, para el S23. Sin anuncios, cuentas ni permiso de internet.
 
-## Estado al 2026-12-28: COMPLETADO Y ESTABLE (0.3.2)
+## Estado al 2026-12-28: COMPLETADO Y ESTABLE (hoy en la 0.3.3)
 
 Osvaldo cerró el proyecto: le sirve como está y **no queda nada pendiente**. Lo que se agregue desde aquí es un complemento o una actualización, solo si él lo pide. Lo que abajo figura como faltante o no probado es registro histórico y límites conocidos, no tareas.
 
@@ -68,8 +68,8 @@ La virtualización de la PC está apagada en la BIOS: el emulador necesitaría e
 
 ### Para retomarlo
 
-- Versión actual: `numero = 6`, `nombre = "0.3.2"`.
-- Estable: rama `main`, etiqueta `v0.3.2`. Antes de cada versión, subir `numero` y `nombre` en `app\build.gradle`.
+- Versión actual: `numero = 7`, `nombre = "0.3.3"`.
+- Publicada: rama `main`, etiqueta `v0.3.3`. Antes de cada versión, subir `numero` y `nombre` en `app\build.gradle`.
 - El NDK (solo para recortar símbolos) se toma de `Tools\android-emugames\sdk\ndk`. Si se borra esa carpeta, el APK crece o hay que ajustar `ndkPath`. Si se borra `Tools\android-simplymusic`, faltarán Gradle y el SDK.
 - Banco para comparar con Office en la PC, sin teléfono: `pruebas\muestras\banco-office` (no se sube). `muestras.py` crea los documentos, `r.mjs` los dibuja con el mismo motor en WebAssembly (7.17.0), `cdp.mjs` toma la captura con Edge y `ref-*.pdf` son la referencia de Office.
 - La sesión de Claude donde se hizo ("WiniPDF para Android: icono y lector") se cerró el 2026-12-28 y lo útil se pasó a estas notas; si ya no aparece, está en Archivadas.
@@ -105,6 +105,14 @@ Osvaldo abrió un Word con membrete y no se parecía a su PDF. El motor no dibuj
 
 ### 0.3.2: icono nuevo
 
-Osvaldo eligió la propuesta D1: la hoja ámbar con la esquina doblada completa sobre fondo oscuro, con la etiqueta "Wini PDF". Al no usar el borde del icono como hoja, ningún recorte de Android la rompe. El dibujo está en `icono/icono.svg`; `generar-anterior.py` hace el icono viejo.
+Osvaldo eligió la propuesta D1: la hoja ámbar con la esquina doblada completa sobre fondo oscuro, con la etiqueta "Wini PDF". Al no usar el borde del icono como hoja, ningún recorte de Android la rompe. El dibujo está en `icono/anterior-0.3.2.svg`; `generar-anterior.py` hace el icono viejo.
 
 **Publicada el 28 de diciembre de 2026** a pedido de Osvaldo: `office` se juntó con `main`, etiqueta y release `v0.3.2`.
+
+### 0.3.3: el icono de escritorio (2027-01-01)
+
+Osvaldo pidió usar el mismo icono que WiniPDF para Windows: el documento con la etiqueta WINI dentro del cubo de ámbar. Solo cambian el icono y el número de versión.
+
+- `icono/generar.py` repite el dibujo de `diseno/icono-capsula/generar.py` de la versión de Windows y crea los recursos.
+- El canto biselado del cubo no va en el teléfono: Android recorta el icono en círculo o cuadrado y lo cortaría disparejo. El ámbar llena todo el fondo.
+- Comprobado en PC: misma llave y mismos permisos que la 0.3.2. Publicada el 2027-01-01 a pedido de Osvaldo, sin confirmación todavía de cómo se ve en el S23.
